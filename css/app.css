@@ -450,3 +450,9 @@ input[type="checkbox"] {
     width: 100%;
   }
 }
+
+/* hidden must win over later display:flex/block, or a full-screen
+   modal/toast/sticky layer can stay visible and swallow all taps. */
+[hidden] {
+  display: none !important;
+}
