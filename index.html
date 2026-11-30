@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#2a6fad">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="家庭配置">
+  <meta name="description" content="在手机上改家里盒子的直播源和浏览器标识（UA）。令牌只留在本机浏览器。">
+  <title>天光云影 · 家庭配置</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>天光云影 · 家庭配置</h1>
+        <p>在外面改家里盒子的直播源、浏览器标识（UA）和其他会同步的设置。改完后，等下次打开应用就会生效。</p>
+        <p class="install-hint">用手机打开后，可在浏览器菜单里选择「添加到主屏幕」，以后点图标就能进来，不用再找地址。</p>
+      </div>
+    </header>
+
+    <section class="card" id="connect-card">
+      <h2>连接 Gitee 代码片段</h2>
+      <p class="lead">应用的云同步把整份设置存在 Gitee 的私有代码片段里，文件名固定为 <code>all_configs.json</code>。这里读写的就是这一份文件，家里多台盒子可以一起拉取。</p>
+      <div class="callout info">
+        私人令牌只保存在你这台手机或电脑的浏览器里（本地存储），页面只会向 Gitee 官方接口发送请求，不会发到别的网站。请不要把令牌发给其他人，也不要截图分享。
+      </div>
+      <div class="row two">
+        <label class="field">
+          <span>代码片段 ID</span>
+          <input type="text" id="gist-id" value="zn5ca7qrjm26eltby8hvo60" placeholder="可粘贴完整网址，会自动取出最后一段" autocomplete="off" spellcheck="false" inputmode="text" autocapitalize="off" autocorrect="off">
+          <span class="hint">已预填家里这份片段的 ID，也可改成别的。粘贴完整网址时，会自动取出最后一段。</span>
+        </label>
+        <label class="field">
+          <span class="req">私人令牌</span>
+          <div class="input-with-btn">
+            <input type="password" id="token" placeholder="从电脑上的凭据文件复制，不要发到聊天里" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off">
+            <button type="button" class="btn ghost" id="toggle-token">显示</button>
+          </div>
+          <span class="hint">头像 → 设置 → 安全设置 → 私人令牌，勾选 <code>gists</code> 即可，不必开其他权限。</span>
+        </label>
+      </div>
+      <label class="field remember">
+        <input type="checkbox" id="remember" checked>
+        在这台设备上记住 ID 和令牌（只存在本机浏览器）
+      </label>
+      <div class="actions">
+        <button type="button" class="btn primary" id="btn-load">读取已有配置</button>
+        <button type="button" class="btn ghost" id="btn-create">新建并保存到 Gitee</button>
+        <button type="button" class="btn ghost" id="btn-list">从我的代码片段里选</button>
+        <button type="button" class="btn ghost" id="btn-blank">先在本地新建一份</button>
+      </div>
+    </section>
+
+    <section class="card" id="status-card" hidden>
+      <h2>云端这份配置</h2>
+      <div class="meta-line" id="status-meta"></div>
+      <div class="callout warn">
+        <b>换源时请注意：</b>官方文档写明，「当前选中的订阅源」不会同步。远程要让老人看到新源，请直接改现有源的地址，或把列表里只留下要看的那一条。改完后要等盒子下次打开应用才会生效（请预先打开「打开应用时自动恢复」）。
+      </div>
+    </section>
+
+    <section class="card" id="editor" hidden>
+      <h2>订阅源</h2>
+      <p class="lead">这是最常改的部分。每条源都可以单独设置 UA 和请求头；频道播放列表（m3u）里也可以写 <code>http-user-agent</code>，那是第三层，需要改列表文件本身。</p>
+      <div id="source-list" class="source-list"></div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="btn-add-source">添加一条订阅源</button>
+      </div>
+    </section>
+
+    <section class="card" id="ua-card" hidden>
+      <h2>全局浏览器标识（UA）和请求头</h2>
+      <p class="lead">这是给所有源、所有频道用的兜底设置。某条源自己填了 UA 或请求头时，以那条源的为准；m3u 里写了 <code>http-user-agent</code> 的频道又以列表为准。</p>
+      <div class="stack">
+        <label class="field">
+          <span>全局 UA</span>
+          <input type="text" id="global-ua" placeholder="默认 Mytv.Android" spellcheck="false">
+          <span class="hint">对应设置里的「浏览器标识（UA）」，默认是 Mytv.Android。只有个别源站校验 UA 时才需要改。</span>
+        </label>
+        <label class="field">
+          <span>全局附加请求头</span>
+          <textarea id="global-headers" placeholder="每行一条，例如：&#10;Referer: https://example.com" spellcheck="false"></textarea>
+          <span class="hint">官方格式是每行一条「名称: 值」，不是 JSON。按源的请求头才用 JSON。</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="card" id="more-card" hidden>
+      <details class="accordion" id="more-acc">
+        <summary>更多设置</summary>
+        <p class="lead">这里是其他会跟着云同步走的常用项。没展开、没改的字段，保存时会原样保留，不会把盒子上已经有的其他设置弄丢。解码器、当前正在看的源、观看记录、云同步账号本身等设备独有项不会出现在这里，保存时也不会写回去。</p>
+        <div class="stack" id="more-fields"></div>
+      </details>
+    </section>
+
+    <section class="card" id="io-card" hidden>
+      <h2>导入 / 导出</h2>
+      <p class="lead">可以把完整的 <code>all_configs.json</code> 存到本机，或从以前导出的文件恢复到编辑器（不会自动上传，需再点保存）。</p>
+      <div class="actions">
+        <button type="button" class="btn ghost" id="btn-export">导出 JSON</button>
+        <button type="button" class="btn ghost" id="btn-import">导入 JSON</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </div>
+      <div id="check-box" style="margin-top:12px;"></div>
+    </section>
+
+    <p class="footer-note">本页不修改电视应用本身，只改 Gitee 上的那份云同步文件。私人令牌只留在这台设备的浏览器里，不会写入页面或发到第三方。</p>
+  </div>
+
+  <div class="sticky-bar" id="sticky" hidden>
+    <div class="sticky-inner">
+      <div class="left" id="sticky-msg">尚未改动</div>
+      <div class="actions" style="margin:0;">
+        <button type="button" class="btn ghost" id="btn-reload">重新读取</button>
+        <button type="button" class="btn primary" id="btn-save">保存到 Gitee</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="js/schema.js"></script>
+  <script src="js/gitee.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
